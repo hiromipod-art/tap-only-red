@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>赤だけ叩け / Tap Only Red</title>
+  <meta name="description" content="赤だけを叩く30秒反射神経ゲーム。Hit only red in this 30-second reflex game.">
+  <meta property="og:title" content="赤だけ叩け / Tap Only Red">
+  <meta property="og:description" content="赤だけを叩く30秒反射神経ゲーム。Hit only red in this 30-second reflex game.">
+  <meta property="og:image" content="https://hiromipod-art.github.io/tap-only-red/ogp.png">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="赤だけ叩け / Tap Only Red">
+  <meta name="twitter:description" content="赤だけを叩く30秒反射神経ゲーム。Hit only red in this 30-second reflex game.">
+  <meta name="twitter:image" content="https://hiromipod-art.github.io/tap-only-red/ogp.png">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #030305;
+      --panel: rgba(12, 12, 18, 0.74);
+      --red: #ff2347;
+      --cyan: #12d9ff;
+      --yellow: #ffe045;
+      --green: #23ff8e;
+      --text: #f8f8ff;
+      --muted: #a9adc3;
+      --line: rgba(255, 255, 255, 0.16);
+      --danger: #ff3156;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      width: 100%;
+      min-height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      touch-action: none;
+      user-select: none;
+    }
+
+    body {
+      min-height: 100svh;
+      background:
+        radial-gradient(circle at 18% 18%, rgba(255, 35, 71, 0.2), transparent 27%),
+        radial-gradient(circle at 82% 22%, rgba(18, 217, 255, 0.16), transparent 24%),
+        radial-gradient(circle at 48% 88%, rgba(35, 255, 142, 0.1), transparent 28%),
+        linear-gradient(135deg, #050508 0%, #09070d 52%, #020204 100%);
+    }
+
+    .game {
+      position: relative;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      width: 100vw;
+      height: 100svh;
+      min-height: 520px;
+      isolation: isolate;
+      overflow: hidden;
+    }
+
+    .game::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -2;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+      background-size: 40px 40px;
+      mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
+    }
+
+    .game::after {
+      content: "";
+      position: absolute;
+      inset: -18%;
+      z-index: -1;
+      pointer-events: none;
+      background: conic-gradient(from 140deg, transparent, rgba(255, 35, 71, 0.18), transparent, rgba(18, 217, 255, 0.14), transparent);
+      filter: blur(30px);
+      animation: spin 18s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(1turn); }
+    }
+
+    .hud {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      width: min(920px, calc(100vw - 24px));
+      margin: max(12px, env(safe-area-inset-top)) auto 0;
+      padding: 8px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(3, 3, 5, 0.62);
+      box-shadow: 0 0 22px rgba(255, 35, 71, 0.15), inset 0 0 18px rgba(255, 255, 255, 0.035);
+      backdrop-filter: blur(16px);
+    }
+
+    .metric {
+      min-width: 0;
+      padding: 8px 10px;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.045);
+      text-align: center;
+    }
+
+    .metric span {
+      display: block;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0;
+      text-transform: uppercase;
+    }
+
+    .metric strong {
+      display: block;
+      margin-top: 3px;
+      font-size: clamp(22px, 4vw, 34px);
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 0 16px rgba(255, 35, 71, 0.55);
+    }
+
+    .stage {
+      position: relative;
+      width: min(920px, calc(100vw - 24px));
+      min-height: 0;
+      margin: 10px auto max(12px, env(safe-area-inset-bottom));
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background:
+        linear-gradient(rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0)),
+        rgba(5, 5, 8, 0.54);
+      box-shadow: 0 0 30px rgba(18, 217, 255, 0.08), inset 0 0 28px rgba(255, 255, 255, 0.03);
+      overflow: hidden;
+      cursor: crosshair;
+    }
+
+    .stage.flash-red {
+      animation: damage 240ms ease-out;
+    }
+
+    @keyframes damage {
+      0%, 100% { box-shadow: 0 0 30px rgba(18, 217, 255, 0.08), inset 0 0 28px rgba(255, 255, 255, 0.03); }
+      35% { box-shadow: 0 0 46px rgba(255, 35, 71, 0.65), inset 0 0 46px rgba(255, 35, 71, 0.18); }
+    }
+
+    .circle {
+      position: absolute;
+      width: var(--size);
+      height: var(--size);
+      left: var(--x);
+      top: var(--y);
+      border: 2px solid rgba(255, 255, 255, 0.74);
+      border-radius: 50%;
+      transform: translate(-50%, -50%) scale(0.86);
+      background: var(--color);
+      box-shadow:
+        0 0 10px var(--color),
+        0 0 24px var(--color),
+        inset 0 0 14px rgba(255, 255, 255, 0.35);
+      opacity: 0;
+      cursor: pointer;
+      animation: pop var(--life) ease-out forwards;
+      touch-action: manipulation;
+    }
+
+    .circle::after {
+      content: "";
+      position: absolute;
+      inset: 18%;
+      border-radius: inherit;
+      background: rgba(255, 255, 255, 0.34);
+      filter: blur(8px);
+      transform: translate(-18%, -18%);
+    }
+
+    @keyframes pop {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.52); }
+      11% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      76% { opacity: 1; transform: translate(-50%, -50%) scale(0.96); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(0.2); }
+    }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: 22px;
+      background: linear-gradient(180deg, rgba(3, 3, 5, 0.72), rgba(3, 3, 5, 0.88));
+      backdrop-filter: blur(10px);
+      z-index: 5;
+    }
+
+    .screen[hidden] {
+      display: none;
+    }
+
+    .intro {
+      width: min(560px, 100%);
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(44px, 12vw, 92px);
+      line-height: 0.95;
+      font-weight: 1000;
+      letter-spacing: 0;
+      text-shadow:
+        0 0 10px rgba(255, 35, 71, 0.8),
+        0 0 32px rgba(255, 35, 71, 0.58),
+        0 0 58px rgba(18, 217, 255, 0.28);
+    }
+
+    h1 span {
+      display: block;
+      margin-top: 8px;
+      font-size: clamp(24px, 7vw, 54px);
+      color: var(--red);
+    }
+
+    .copy {
+      margin: 22px auto 0;
+      color: #f7f7ff;
+      font-size: clamp(16px, 4.2vw, 22px);
+      line-height: 1.6;
+      text-shadow: 0 0 18px rgba(18, 217, 255, 0.26);
+    }
+
+    .warning {
+      width: fit-content;
+      max-width: 100%;
+      margin: 18px auto 0;
+      padding: 10px 12px;
+      border: 1px solid rgba(255, 35, 71, 0.55);
+      border-radius: 6px;
+      color: #fff;
+      background: rgba(255, 35, 71, 0.1);
+      box-shadow: 0 0 20px rgba(255, 35, 71, 0.18);
+      font-size: clamp(13px, 3.5vw, 16px);
+      line-height: 1.5;
+    }
+
+    .button {
+      display: inline-grid;
+      place-items: center;
+      min-width: min(280px, 100%);
+      min-height: 56px;
+      margin-top: 26px;
+      padding: 0 24px;
+      border: 1px solid rgba(255, 35, 71, 0.78);
+      border-radius: 6px;
+      background: linear-gradient(180deg, rgba(255, 49, 86, 0.98), rgba(178, 0, 38, 0.98));
+      color: white;
+      box-shadow: 0 0 22px rgba(255, 35, 71, 0.44), inset 0 0 18px rgba(255, 255, 255, 0.14);
+      font: inherit;
+      font-size: 17px;
+      font-weight: 1000;
+      letter-spacing: 0;
+      cursor: pointer;
+    }
+
+    .button:active {
+      transform: translateY(1px) scale(0.99);
+    }
+
+    .result {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin: 22px auto 0;
+    }
+
+    .result .metric {
+      background: rgba(0, 0, 0, 0.24);
+    }
+
+    .message {
+      min-height: 24px;
+      margin-top: 14px;
+      color: var(--danger);
+      font-weight: 900;
+      text-shadow: 0 0 18px rgba(255, 35, 71, 0.5);
+    }
+
+    .pulse {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      left: var(--x);
+      top: var(--y);
+      border: 2px solid var(--red);
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      animation: pulse 360ms ease-out forwards;
+    }
+
+    @keyframes pulse {
+      from { opacity: 1; width: 14px; height: 14px; }
+      to { opacity: 0; width: 90px; height: 90px; }
+    }
+
+    @media (max-width: 520px) {
+      .game {
+        min-height: 100svh;
+      }
+
+      .hud {
+        width: calc(100vw - 16px);
+        gap: 6px;
+        padding: 6px;
+      }
+
+      .metric {
+        padding: 7px 5px;
+      }
+
+      .metric strong {
+        font-size: clamp(20px, 8vw, 30px);
+      }
+
+      .stage {
+        width: calc(100vw - 16px);
+        margin-top: 8px;
+      }
+
+      .screen {
+        padding: 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game" aria-label="赤だけ叩け / Tap Only Red">
+    <section class="hud" aria-label="Game status">
+      <div class="metric">
+        <span>Score</span>
+        <strong id="score">0</strong>
+      </div>
+      <div class="metric">
+        <span>Time</span>
+        <strong id="time">30.0</strong>
+      </div>
+      <div class="metric">
+        <span>High</span>
+        <strong id="highScore">0</strong>
+      </div>
+    </section>
+
+    <section id="stage" class="stage" aria-label="Play field">
+      <div id="startScreen" class="screen">
+        <div class="intro">
+          <h1>赤だけ叩け<span>Tap Only Red</span></h1>
+          <p class="copy">赤い丸だけを叩け。<br>Hit only the red circles.</p>
+          <p class="warning">赤以外を叩いたら即終了。<br>Tap any other color and it's over.</p>
+          <button id="startButton" class="button" type="button">START / スタート</button>
+        </div>
+      </div>
+
+      <div id="endScreen" class="screen" hidden>
+        <div class="intro">
+          <h1>GAME OVER<span>赤だけ叩け</span></h1>
+          <div class="result" aria-live="polite">
+            <div class="metric">
+              <span>Score</span>
+              <strong id="finalScore">0</strong>
+            </div>
+            <div class="metric">
+              <span>High</span>
+              <strong id="finalHighScore">0</strong>
+            </div>
+          </div>
+          <p id="endMessage" class="message"></p>
+          <button id="restartButton" class="button" type="button">RESTART / もう一度</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const stage = document.querySelector("#stage");
+    const startScreen = document.querySelector("#startScreen");
+    const endScreen = document.querySelector("#endScreen");
+    const startButton = document.querySelector("#startButton");
+    const restartButton = document.querySelector("#restartButton");
+    const scoreEl = document.querySelector("#score");
+    const timeEl = document.querySelector("#time");
+    const highScoreEl = document.querySelector("#highScore");
+    const finalScoreEl = document.querySelector("#finalScore");
+    const finalHighScoreEl = document.querySelector("#finalHighScore");
+    const endMessageEl = document.querySelector("#endMessage");
+
+    const GAME_SECONDS = 30;
+    const COLORS = [
+      { name: "red", value: "#ff2347", weight: 0.42 },
+      { name: "blue", value: "#12d9ff", weight: 0.2 },
+      { name: "yellow", value: "#ffe045", weight: 0.19 },
+      { name: "green", value: "#23ff8e", weight: 0.19 }
+    ];
+
+    let score = 0;
+    const storage = {
+      get(key) {
+        try {
+          return window.localStorage.getItem(key);
+        } catch (error) {
+          return null;
+        }
+      },
+      set(key, value) {
+        try {
+          window.localStorage.setItem(key, value);
+        } catch (error) {
+          // The game still runs when browser storage is unavailable.
+        }
+      }
+    };
+    let highScore = Number(storage.get("tapOnlyRedHighScore") || 0);
+    let startedAt = 0;
+    let running = false;
+    let spawnTimer = 0;
+    let frameTimer = 0;
+    let nextSpawnDelay = 780;
+
+    highScoreEl.textContent = highScore;
+
+    function pickColor() {
+      const value = Math.random();
+      let cursor = 0;
+
+      for (const color of COLORS) {
+        cursor += color.weight;
+        if (value <= cursor) return color;
+      }
+
+      return COLORS[0];
+    }
+
+    function clearCircles() {
+      stage.querySelectorAll(".circle, .pulse").forEach((node) => node.remove());
+    }
+
+    function updateHud() {
+      const elapsed = (performance.now() - startedAt) / 1000;
+      const remaining = Math.max(0, GAME_SECONDS - elapsed);
+
+      scoreEl.textContent = score;
+      timeEl.textContent = remaining.toFixed(1);
+      highScoreEl.textContent = highScore;
+
+      if (running && remaining <= 0) {
+        endGame("TIME UP");
+        return;
+      }
+
+      if (running) frameTimer = requestAnimationFrame(updateHud);
+    }
+
+    function scheduleSpawn() {
+      if (!running) return;
+
+      const elapsed = (performance.now() - startedAt) / 1000;
+      const progress = Math.min(1, elapsed / GAME_SECONDS);
+      nextSpawnDelay = 760 - progress * 500;
+
+      spawnCircle();
+      spawnTimer = window.setTimeout(scheduleSpawn, nextSpawnDelay + Math.random() * 120);
+    }
+
+    function spawnCircle() {
+      const rect = stage.getBoundingClientRect();
+      const color = pickColor();
+      const size = Math.round(54 + Math.random() * 34);
+      const margin = size / 2 + 10;
+      const x = margin + Math.random() * Math.max(1, rect.width - margin * 2);
+      const y = margin + Math.random() * Math.max(1, rect.height - margin * 2);
+      const life = Math.max(780, 1500 - ((performance.now() - startedAt) / 1000 / GAME_SECONDS) * 620);
+      const circle = document.createElement("button");
+
+      circle.className = "circle";
+      circle.type = "button";
+      circle.dataset.color = color.name;
+      circle.setAttribute("aria-label", `${color.name} circle`);
+      circle.style.setProperty("--x", `${x}px`);
+      circle.style.setProperty("--y", `${y}px`);
+      circle.style.setProperty("--size", `${size}px`);
+      circle.style.setProperty("--color", color.value);
+      circle.style.setProperty("--life", `${life}ms`);
+
+      circle.addEventListener("pointerdown", handleCircleTap, { once: true });
+      circle.addEventListener("animationend", () => circle.remove(), { once: true });
+      stage.append(circle);
+    }
+
+    function createPulse(target) {
+      const pulse = document.createElement("span");
+      pulse.className = "pulse";
+      pulse.style.setProperty("--x", target.style.getPropertyValue("--x"));
+      pulse.style.setProperty("--y", target.style.getPropertyValue("--y"));
+      stage.append(pulse);
+      pulse.addEventListener("animationend", () => pulse.remove(), { once: true });
+    }
+
+    function handleCircleTap(event) {
+      if (!running) return;
+      event.preventDefault();
+      event.stopPropagation();
+
+      const circle = event.currentTarget;
+
+      if (circle.dataset.color === "red") {
+        score += 1;
+        scoreEl.textContent = score;
+        createPulse(circle);
+        circle.remove();
+        return;
+      }
+
+      stage.classList.remove("flash-red");
+      void stage.offsetWidth;
+      stage.classList.add("flash-red");
+      endGame("MISS");
+    }
+
+    function startGame() {
+      score = 0;
+      running = true;
+      startedAt = performance.now();
+      scoreEl.textContent = "0";
+      timeEl.textContent = GAME_SECONDS.toFixed(1);
+      startScreen.hidden = true;
+      endScreen.hidden = true;
+      endMessageEl.textContent = "";
+      clearCircles();
+      cancelAnimationFrame(frameTimer);
+      clearTimeout(spawnTimer);
+      updateHud();
+      scheduleSpawn();
+    }
+
+    function endGame(reason) {
+      if (!running) return;
+
+      running = false;
+      cancelAnimationFrame(frameTimer);
+      clearTimeout(spawnTimer);
+      clearCircles();
+
+      if (score > highScore) {
+        highScore = score;
+        storage.set("tapOnlyRedHighScore", String(highScore));
+      }
+
+      scoreEl.textContent = score;
+      highScoreEl.textContent = highScore;
+      finalScoreEl.textContent = score;
+      finalHighScoreEl.textContent = highScore;
+      endMessageEl.textContent = reason === "TIME UP" ? "TIME UP / 時間切れ" : "MISS / 赤以外をタップ";
+      endScreen.hidden = false;
+    }
+
+    function handleStartControl(event) {
+      if (event.cancelable) event.preventDefault();
+      startGame();
+    }
+
+    startButton.addEventListener("pointerdown", handleStartControl);
+    startButton.addEventListener("click", handleStartControl);
+    restartButton.addEventListener("pointerdown", handleStartControl);
+    restartButton.addEventListener("click", handleStartControl);
+
+  </script>
+</body>
+</html>
